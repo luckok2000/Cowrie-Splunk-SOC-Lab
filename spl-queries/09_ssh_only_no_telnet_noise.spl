@@ -1,0 +1,25 @@
+```
+Report: 09 - SSH-Only Threats, No Telnet Noise (Sanitized Template)
+Purpose: Isolate SSH activity (dst_port=22) while stripping Telnet flood noise
+         (dst_port!=23) and demonstrating optional exclusion of known volumetric
+         scanner IPs inside SPL—without blinding upstream telemetry capture.
+Signal-to-Noise: High signal. Week-one analysis showed 2 Telnet IPs driving
+                 ~82.4% of ~937K events; this view keeps lower-volume SSH
+                 targeting visible for triage.
+Placeholders: Replace RFC 5737 documentation IPs (192.0.2.10, 192.0.2.11) with
+              verified flood sources in your private environment as needed.
+```
+
+index=net_syslog sourcetype=cowrie:json (dst_port=22 OR protocol="ssh") dst_port!=23
+| search NOT src_ip IN ("192.0.2.10", "192.0.2.11")
+| stats
+    count AS ssh_events,
+    dc(session) AS distinct_sessions,
+    dc(eval(if(eventid="cowrie.login.success", session, null()))) AS successful_sessions,
+    dc(eval(if(eventid="cowrie.command.input", input, null()))) AS unique_commands,
+    min(_time) AS first_seen,
+    max(_time) AS last_seen
+    by src_ip
+| convert ctime(first_seen) ctime(last_seen)
+| sort - ssh_events
+| head 50

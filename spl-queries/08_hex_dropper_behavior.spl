@@ -1,0 +1,26 @@
+```
+Report: 08 - Hex Dropper Behavior Detection (Sanitized Template)
+Purpose: Behavioral detection for direct hex-encoded payload writes using
+         echo -ne / echo -en paired with hex byte escapes and output redirection.
+Why NOT match "busybox" alone?
+  Alerting on "busybox" by itself creates noisy false positives from routine
+  system checks and unrelated shell probes. Requiring all three indicators
+  (echo -ne/-en + \xHH hex bytes + > redirect) catches direct hex ELF droppers
+  even when attackers mutate the payload by 1 byte or leave no download URL.
+Placeholders: Uses generic index=net_syslog and sourcetype=cowrie:json.
+```
+
+index=net_syslog sourcetype=cowrie:json eventid="cowrie.command.input" input=*
+| regex input="(?i)\becho\s+-(ne|en)\b"
+| regex input="\\\\x[0-9a-fA-F]{2}"
+| regex input=">{1,2}\s*[^\s;&|]+"
+| eval hex_escape_count=mvcount(split(input, "\\x"))-1
+| stats
+    count AS alert_count,
+    dc(src_ip) AS unique_src_ips,
+    dc(session) AS unique_sessions,
+    max(hex_escape_count) AS max_hex_bytes,
+    values(input) AS sample_commands
+    by src_ip, session
+| where max_hex_bytes>=4
+| sort - max_hex_bytes, - alert_count

@@ -1,0 +1,22 @@
+```
+Report: 02 - Top Attacker Commands (Sanitized Template)
+Purpose: Aggregate shell commands submitted inside authenticated honeypot
+         sessions (cowrie.command.input) to spot recurring attack playbooks.
+Signal-to-Noise: High signal. Reveals automated post-auth execution patterns,
+                 including the classic 5-step Mirai-style recipe (/proc
+                 rival-killer loop, writable-dir probes, multi-arch loader,
+                 echo -ne hex ELF dropper fallback, and cleanup).
+Placeholders: Uses generic index=net_syslog and sourcetype=cowrie:json.
+```
+
+index=net_syslog sourcetype=cowrie:json eventid="cowrie.command.input" input=*
+| stats
+    count AS hit_count,
+    dc(src_ip) AS unique_src_ips,
+    dc(session) AS unique_sessions,
+    min(_time) AS first_seen,
+    max(_time) AS last_seen
+    by input
+| convert ctime(first_seen) ctime(last_seen)
+| sort - hit_count
+| head 50

@@ -1,0 +1,14 @@
+```
+Report: 06 - Real Sensor Health Hourly (Sanitized Template)
+Purpose: Monitor hourly ingestion volume by sourcetype to confirm the 5-minute
+         automated sync pipeline is delivering events continuously.
+Signal-to-Noise: Essential operational baseline. Replaces the mislabeled legacy
+                 report (05_malware_drops_alltime_legacy.spl). Sudden flatlines
+                 indicate cron/sync stalls, key issues, or sensor downtime.
+Tip: To audit timestamp parsing drift, compare _time against _indextime in a
+     follow-up check: | eval lag_sec=_indextime-_time | stats avg(lag_sec) max(lag_sec)
+Placeholders: Uses generic index=net_syslog and sourcetype=cowrie:json.
+```
+
+index=net_syslog sourcetype=*
+| timechart span=1h count by sourcetype

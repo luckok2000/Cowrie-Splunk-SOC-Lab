@@ -1,0 +1,24 @@
+```
+Report: 01 - Top Attackers (Sanitized Template)
+Purpose: Rank top attacker source IPs by event volume, session count, targeted
+         protocols/ports, and /24 subnet prefix.
+Signal-to-Noise: High-volume scanner triage. Surfaces volumetric floods (e.g.,
+                 2 Telnet IPs driving ~82.4% of week-one events) and exposes
+                 coordinated /24 botnet clusters with identical event counts.
+Placeholders: Uses generic index=net_syslog and sourcetype=cowrie:json.
+```
+
+index=net_syslog sourcetype=cowrie:json src_ip=*
+| rex field=src_ip "^(?<subnet_24>\d{1,3}\.\d{1,3}\.\d{1,3}\.)\d{1,3}$"
+| eval subnet_24=if(isnotnull(subnet_24), subnet_24."0/24", "non_ipv4")
+| stats
+    count AS total_events,
+    dc(session) AS distinct_sessions,
+    values(protocol) AS protocols,
+    values(dst_port) AS dst_ports,
+    min(_time) AS first_seen,
+    max(_time) AS last_seen
+    by src_ip, subnet_24
+| convert ctime(first_seen) ctime(last_seen)
+| sort - total_events
+| head 50

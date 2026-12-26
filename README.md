@@ -1,0 +1,79 @@
+# OCI Cowrie Honeypot & Splunk SOC Lab
+
+A live, cloud-hosted **Cowrie SSH/Telnet honeypot** deployed on Oracle Cloud Infrastructure (OCI), piped via a **5-minute automated sync pipeline** into a local Ubuntu **Splunk Enterprise** instance (`index=net_syslog`). The sensor captured **~937,000+ real-world attacker events** during its first week of operation.
+
+> **Sanitization Notice:** All SPL queries, host references, and examples in this repository are sanitized templates using generic placeholders (`index=net_syslog`, `sourcetype=cowrie:json`, `<SPLUNK_HOST>`, and RFC 5737 documentation IPs such as `192.0.2.x`). No raw logs, credentials, private IPs, or personal identifiers are published here.
+
+---
+
+## Architecture
+
+```text
++--------------------+      +-----------------------+      +----------------------------------+
+| Internet Attackers | ---> | OCI Cowrie Honeypot   | ---> | Automated Sync Pipeline          |
+| (SSH / Telnet)     |      | (Cloud Sensor Node)   |      | (cron + scp/rsync pull, 5-min)   |
++--------------------+      +-----------------------+      +----------------------------------+
+                                                                             |
+                                                                             v
+                            +-----------------------+      +----------------------------------+
+                            | 9 Saved Threat        | <--- | Ubuntu Local Splunk Enterprise   |
+                            | Detection Reports     |      | (index=net_syslog)               |
+                            +-----------------------+      +----------------------------------+
+```
+
+---
+
+## Real Triage Highlights
+
+Key findings from reviewing week-one telemetry (details sanitized):
+
+- **Volumetric Noise vs. Targeted Threats:** Just **2 Telnet source IPs** accounted for **~82.4%** of the ~937,000+ captured events. Rather than dropping telemetry upstream, SPL filtering separates high-volume scanning from lower-volume, targeted SSH intrusions.
+- **Coordinated `/24` Botnet Clustering:** Grouping top offenders by `/24` subnet exposed multiple distinct IPs firing nearly identical event counts—a strong indicator of scripted, coordinated botnet activity rather than isolated opportunistic scans.
+- **Classic 5-Step Mirai-Style Execution Recipe:** Captured post-authentication shell commands consistently followed a five-stage IoT malware pattern:
+  1. `/proc` rival-killer loop (terminating competing malware processes)
+  2. Writable-directory probes (`/tmp`, `/var/run`, `/dev/shm`, etc.)
+  3. Multi-architecture loader attempts (`curl`, `wget`, `tftp`, `ftpget`)
+  4. `busybox echo -ne` hex-encoded ELF dropper fallback
+  5. Cleanup of temporary artifacts after execution
+- **Hash vs. Behavior Detection Gap:** Several SHA-256 malware drops appeared with **blank download URLs** because attackers wrote ELF binaries directly via `echo -ne` hex redirection instead of fetching from a remote HTTP/TFTP host. Static URL/hash rules miss mutated or direct-write payloads; behavioral SPL rules catch the write pattern reliably.
+- **Timestamp-Parsing & Sensor-Health Lesson:** Auditing saved searches uncovered a legacy all-time malware drop query mislabeled as a "Sensor Health Check." Because it had no time bucketing, it could not confirm ingestion continuity or catch sync stalls. It was preserved for documentation and replaced with an hourly `timechart` health monitor.
+
+For the full methodology, see [docs/triage-playbook.md](docs/triage-playbook.md).
+
+### Bonus Operational Catch: Silent-Sensor Logrotate Audit (Dec 26, 2026)
+
+- **Observation:** During a sensor-health check, active log files (`eve.json` and `fast.log`) remained at **0 bytes** after the **00:13** midnight `logrotate` run, while rotated files **`eve.json.1` (`238M`)** and **`fast.log.1` (`238K`)** continued updating through **09:13**.
+- **Root Cause & Fix:** The sensor process retained open file descriptors to the rotated `.1` files instead of reopening the newly created active paths. Issuing **`SIGHUP`** triggered an immediate log reopen so telemetry resumed writing to `eve.json` and `fast.log`.
+- **SOC & ATT&CK Takeaway:** Maps to **MITRE ATT&CK `T1562` (Impair Defenses)** / sensor-health monitoring. A zero-byte active log file looks identical to a quiet network in downstream dashboards unless ingestion continuity and post-rotation log reopening are actively verified.
+
+---
+
+## 9 Saved Splunk Reports
+
+All queries live under [`spl-queries/`](spl-queries/) as sanitized, commented `.spl` templates:
+
+| # | Report File | Purpose | Signal-to-Noise Note |
+|---|-------------|---------|----------------------|
+| 01 | [01_top_attackers.spl](spl-queries/01_top_attackers.spl) | Ranks source IPs by event count, sessions, ports, and `/24` subnet | High volume; quickly exposes top scanners and `/24` botnet clusters |
+| 02 | [02_top_attacker_commands.spl](spl-queries/02_top_attacker_commands.spl) | Aggregates executed shell commands (`cowrie.command.input`) | High signal for surfacing Mirai-style execution recipes |
+| 03 | [03_top_login_credentials.spl](spl-queries/03_top_login_credentials.spl) | Ranks attempted `username`/`password` pairs and success counts | Moderate noise; reveals brute-force dictionaries and default creds |
+| 04 | [04_malware_drops_clean.spl](spl-queries/04_malware_drops_clean.spl) | Lists SHA-256 payload drops, labeling blank-URL hex writes explicitly | High signal; surfaces both remote-fetch and direct-write binaries |
+| 05 | [05_malware_drops_alltime_legacy.spl](spl-queries/05_malware_drops_alltime_legacy.spl) | Documents the legacy all-time drop query formerly mislabeled "Sensor Health Check" | Audit artifact only; unbucketed all-time counts cannot verify pipeline health |
+| 06 | [06_real_sensor_health_hourly.spl](spl-queries/06_real_sensor_health_hourly.spl) | Monitors hourly ingestion volume by sourcetype (`timechart span=1h`) | Essential baseline; catches 5-minute sync stalls and timestamp drift |
+| 07 | [07_successful_logins.spl](spl-queries/07_successful_logins.spl) | Details authenticated honeypot sessions for post-auth pivoting | High signal; isolates interactive sessions from failed brute force |
+| 08 | [08_hex_dropper_behavior.spl](spl-queries/08_hex_dropper_behavior.spl) | Detects `echo -ne` + hex byte escapes + output redirect behavior | Very high signal; avoids noisy false positives from matching `busybox` alone |
+| 09 | [09_ssh_only_no_telnet_noise.spl](spl-queries/09_ssh_only_no_telnet_noise.spl) | Isolates SSH activity (`dst_port=22`) while excluding Telnet flood noise | High signal; keeps the ~82.4% Telnet noise from masking SSH threats |
+
+---
+
+## Future Improvements
+
+- **MITRE ATT&CK Tagging:** Map high-confidence Cowrie events and command signatures (e.g., brute force, ingress tool transfer, command execution) to ATT&CK technique IDs in Splunk macros.
+- **Threat-Intel Lookups:** Add automated CSV/KV-store Splunk Lookups for ASN, GeoIP, and abuse-reputation enrichment at search time.
+- **Automated IOC Extraction:** Schedule a nightly job to parse unique SHA-256 hashes, C2 URLs, and repeat `/24` subnets into structured, defanged indicator lists.
+
+---
+
+## Contact
+
+LinkedIn: [https://www.linkedin.com/in/kodyluckow](https://www.linkedin.com/in/kodyluckow)

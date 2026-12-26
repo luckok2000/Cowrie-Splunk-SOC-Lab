@@ -1,0 +1,14 @@
+```
+Report: 07 - Successful Logins (Sanitized Template)
+Purpose: List authenticated honeypot sessions (cowrie.login.success) with source
+         IP, credentials, protocol/port, and session ID for rapid pivoting.
+Signal-to-Noise: High signal. Isolates actual footholds from high-volume failed
+                 brute-force noise. Use the session field to pivot directly to
+                 executed commands in cowrie.command.input.
+Placeholders: Uses generic index=net_syslog and sourcetype=cowrie:json.
+```
+
+index=net_syslog sourcetype=cowrie:json eventid="cowrie.login.success"
+| table _time, src_ip, username, password, dst_port, protocol, session
+| sort - _time
+| head 100
