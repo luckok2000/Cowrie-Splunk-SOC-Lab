@@ -40,6 +40,8 @@ Key findings from reviewing week-one telemetry (details sanitized):
 
 For the full methodology, see [docs/triage-playbook.md](docs/triage-playbook.md).
 
+- **Case Study 02 (Dec 26-27, 2026 UTC):** See [docs/case-study-02-botnet-turf-war-and-staging.md](docs/case-study-02-botnet-turf-war-and-staging.md) for sanitized summary stats on rival-botnet `/proc/*/maps` & `/proc/mounts` killer loops, 7-directory `chmod 777` staging probes, 10 sample SHA-256 IOCs, MITRE ATT&CK mapping, and 3 Splunk SPL detections.
+
 ### Bonus Operational Catch: Silent-Sensor Logrotate Audit (Dec 26, 2026)
 
 - **Observation:** During a sensor-health check, active log files (`eve.json` and `fast.log`) remained at **0 bytes** after the **00:13** midnight `logrotate` run, while rotated files **`eve.json.1` (`238M`)** and **`fast.log.1` (`238K`)** continued updating through **09:13**.
