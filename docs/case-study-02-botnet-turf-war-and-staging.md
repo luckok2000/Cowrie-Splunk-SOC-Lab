@@ -134,3 +134,40 @@ index=net_syslog sourcetype=cowrie:json eventid="cowrie.session.connect" dst_por
 | eval proto=if(dst_port=2223, "Telnet_2223", "SSH_2222")
 | timechart span=1h count by proto
 ```
+
+---
+
+## Addendum: All-Time Splunk Validation & TRUNCATE=65536 Fix (Dec 26, 2026)
+
+Extended all-time Splunk queries (`index=net_syslog sourcetype=_json`) across the full ingested dataset confirmed both the rival-botnet killer loop evolution and the complete 13-directory writable-staging fallback order, while exposing a silent event-truncation issue in `splunkd.log`. No raw attacker IP addresses are listed inline below.
+
+### All-Time Query #1: Rival-Botnet Killer Loops (`96,967` Events)
+- **Volume Concentration:** **`96,967`** matching events total. A single attacker source IP accounted for **`48,534`** `/proc/*/maps` hits plus **`48,402`** `/proc/mounts` hits (**`96,936`** combined).
+- **Evolved Second Variant:** Across **6 additional source IPs**, a newer loop inspected `/proc/$pid/comm` and explicitly whitelisted `"ash"|"sh"|"telnetd"` so the killer avoids terminating its own active shell session.
+
+![All-Time Splunk Rival-Killer Query 96967 Events](../assets/splunk-rival-killer-96967.png)
+
+### All-Time Query #2: `chmod 777` Drop Probes (`77,679` Events)
+Across **`77,679`** matching events, automated loaders followed an exact descending **13-directory** fallback chain:
+
+| Rank | Target Directory | Event Count |
+| :---: | :--- | ---: |
+| 1 | `/tmp` | `9,036` |
+| 2 | `/var` | `8,899` |
+| 3 | `/var/tmp` | `8,746` |
+| 4 | `/var/run` | `7,992` |
+| 5 | `/dev` | `7,094` |
+| 6 | `/dev/shm` | `6,375` |
+| 7 | `/etc` | `5,805` |
+| 8 | `/mnt` | `5,332` |
+| 9 | `/usr` | `4,997` |
+| 10 | `/boot` | `4,706` |
+| 11 | `/home` | `4,459` |
+| 12 | `/root` | `4,237` |
+| 13 | `/data` | `1` |
+
+![All-Time Splunk Drop Probe Query 77679 Events](../assets/splunk-noexec-drop-probes-77679.png)
+
+### Live Splunk Engineering Fix: `TRUNCATE = 65536`
+- **Root Cause:** Auditing `splunkd.log` revealed `LineBreakingProcessor` silently truncating **`22,560+`-byte** attacker command payloads at Splunk's default **`10,000`-byte** line limit, risking partial JSON parses and missed indicators.
+- **Remediation:** Added a scoped `props.conf` stanza `[source::/var/log/oci-cowrie/cowrie.json]` setting **`TRUNCATE = 65536`** under non-root `splunk:splunk` ownership, followed by a verified clean Splunk restart.
