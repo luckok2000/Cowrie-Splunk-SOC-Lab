@@ -53,10 +53,10 @@ For the full methodology, see [docs/triage-playbook.md](docs/triage-playbook.md)
 ## Live Splunk Evidence
 
 ### Rival-Botnet Killer Loop Detection (96,967 Hits)
-[assets/splunk-rival-killer-96967.png]
+![Screenshot](assets/splunk-rival-killer-96967.png)
 
 ### Writable-Directory Dropper Probes (77,679 Hits)
-[assets/splunk-noexec-drop-probes-77679.png]
+![Screenshot](assets/splunk-noexec-drop-probes-77679.png)
 
 ## 9 Saved Splunk Reports
 
