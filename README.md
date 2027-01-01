@@ -1,6 +1,6 @@
 # OCI Cowrie Honeypot & Splunk SOC Lab
 
-A live, cloud-hosted **Cowrie SSH/Telnet honeypot** deployed on Oracle Cloud Infrastructure (OCI), piped via a **5-minute automated sync pipeline** into a local Ubuntu **Splunk Enterprise** instance (`index=net_syslog`). The sensor captured **~937,000+ real-world attacker events** during its first week of operation.
+A live, cloud-hosted **Cowrie SSH/Telnet honeypot** deployed on Oracle Cloud Infrastructure (OCI), piped via a **5-minute automated sync pipeline** into a local Ubuntu **Splunk Enterprise** instance (`index=net_syslog`). The sensor captured **1.22M+ real-world attacker events** during its first week of operation.
 
 > **Sanitization Notice:** All SPL queries, host references, and examples in this repository are sanitized templates using generic placeholders (`index=net_syslog`, `sourcetype=cowrie:json`, `<SPLUNK_HOST>`, and RFC 5737 documentation IPs such as `192.0.2.x`). No raw logs, credentials, private IPs, or personal identifiers are published here.
 
@@ -27,7 +27,7 @@ A live, cloud-hosted **Cowrie SSH/Telnet honeypot** deployed on Oracle Cloud Inf
 
 Key findings from reviewing week-one telemetry (details sanitized):
 
-- **Volumetric Noise vs. Targeted Threats:** Just **2 Telnet source IPs** accounted for **~82.4%** of the ~937,000+ captured events. Rather than dropping telemetry upstream, SPL filtering separates high-volume scanning from lower-volume, targeted SSH intrusions.
+- **Volumetric Noise vs. Targeted Threats:** Just **2 Telnet source IPs** accounted for **~82.4%** of the 1.22M+ captured events. Rather than dropping telemetry upstream, SPL filtering separates high-volume scanning from lower-volume, targeted SSH intrusions.
 - **Coordinated `/24` Botnet Clustering:** Grouping top offenders by `/24` subnet exposed multiple distinct IPs firing nearly identical event counts - a strong indicator of scripted, coordinated botnet activity rather than isolated opportunistic scans.
 - **Classic 5-Step Mirai-Style Execution Recipe:** Captured post-authentication shell commands consistently followed a five-stage IoT malware pattern:
   1. `/proc` rival-killer loop (terminating competing malware processes)
@@ -109,3 +109,29 @@ index=net_syslog sourcetype=cowrie:json eventid="cowrie.command.input"
 ## Contact
 
 LinkedIn: [https://www.linkedin.com/in/kodyluckow](https://www.linkedin.com/in/kodyluckow)
+
+---
+
+## Live Splunk Telemetry (Updated Jan 1, 2027)
+
+Fresh All-Time telemetry captured directly from Splunk (`index=net_syslog`): **1,226,946 total events**, **1,184,664 Cowrie events**, **605,950 attacker commands**, and **403 unique malware payload hashes** (live drops continuing into Jan 1, 2027).
+
+### Total Event & Sourcetype Summary (1,226,946 events)
+All-time index=net_syslog breakdown: _json (1,186,031), linux_ufw (29,403), syslog (11,512).
+
+![Total Event & Sourcetype Summary (1,226,946 events)](assets/splunk-sourcetype-totals-1.22m.png)
+
+### Cowrie Kill-Chain Event Funnel (1,184,664 events)
+Full Cowrie eventid distribution across connects (45,971), logins (41,007), commands (605,950), file downloads (80,703), and direct-tcpip requests (2,253).
+
+![Cowrie Kill-Chain Event Funnel (1,184,664 events)](assets/splunk-kill-chain-events-1.18m.png)
+
+### Top Attacker Shell Commands (605,950 events)
+Rival-botnet killers scanning /proc maps and mounts, deleted-binary hunters, recon, and writable-directory staging probes.
+
+![Top Attacker Shell Commands (605,950 events)](assets/splunk-top-commands-605k.png)
+
+### Top SSH Client Banners (24,492 events)
+SSH-2.0-Go accounts for 20,951 (~85.5%) of banners, alongside Nmap, ZGrab, Fingerprintx, Paramiko, and HTTP scanners.
+
+![Top SSH Client Banners (24,492 events)](assets/splunk-ssh-client-banners-24k.png)
