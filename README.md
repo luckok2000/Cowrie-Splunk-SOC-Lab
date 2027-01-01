@@ -135,3 +135,18 @@ Rival-botnet killers scanning /proc maps and mounts, deleted-binary hunters, rec
 SSH-2.0-Go accounts for 20,951 (~85.5%) of banners, alongside Nmap, ZGrab, Fingerprintx, Paramiko, and HTTP scanners.
 
 ![Top SSH Client Banners (24,492 events)](assets/splunk-ssh-client-banners-24k.png)
+
+### Malware Drops Volume Overview (403 unique hashes)
+Zoomed-out view showing the breadth of 403 unique SHA-256 payload hashes across 24,799 download events.
+
+![Malware Drops Volume Overview (403 unique hashes)](assets/splunk-malware-drops-volume.png)
+
+### Malware Drops Top Hashes & Multi-Arch Loaders (24,799 events)
+Top payload hits (5,061 hits across 13 IPs) and multi-arch loaders (arm5, arm7, mips, mipsel, x86_64).
+
+![Malware Drops Top Hashes & Multi-Arch Loaders (24,799 events)](assets/splunk-malware-drops-top-hashes.png)
+
+### Malware Drops Lower Slice (Live 01/01/2027 Activity)
+IP- and URL-clean lower slice capturing an active 11-IP payload drop at 01:50 AM on Jan 1, 2027.
+
+![Malware Drops Lower Slice (Live 01/01/2027 Activity)](assets/splunk-malware-drops-lower-slice.png)
