@@ -28,7 +28,7 @@ A live, cloud-hosted **Cowrie SSH/Telnet honeypot** deployed on Oracle Cloud Inf
 Key findings from reviewing week-one telemetry (details sanitized):
 
 - **Volumetric Noise vs. Targeted Threats:** Just **2 Telnet source IPs** accounted for **~82.4%** of the ~937,000+ captured events. Rather than dropping telemetry upstream, SPL filtering separates high-volume scanning from lower-volume, targeted SSH intrusions.
-- **Coordinated `/24` Botnet Clustering:** Grouping top offenders by `/24` subnet exposed multiple distinct IPs firing nearly identical event counts—a strong indicator of scripted, coordinated botnet activity rather than isolated opportunistic scans.
+- **Coordinated `/24` Botnet Clustering:** Grouping top offenders by `/24` subnet exposed multiple distinct IPs firing nearly identical event counts - a strong indicator of scripted, coordinated botnet activity rather than isolated opportunistic scans.
 - **Classic 5-Step Mirai-Style Execution Recipe:** Captured post-authentication shell commands consistently followed a five-stage IoT malware pattern:
   1. `/proc` rival-killer loop (terminating competing malware processes)
   2. Writable-directory probes (`/tmp`, `/var/run`, `/dev/shm`, etc.)
@@ -50,6 +50,14 @@ For the full methodology, see [docs/triage-playbook.md](docs/triage-playbook.md)
 
 ---
 
+## Live Splunk Evidence
+
+### Rival-Botnet Killer Loop Detection (96,967 Hits)
+[assets/splunk-rival-killer-96967.png]
+
+### Writable-Directory Dropper Probes (77,679 Hits)
+[assets/splunk-noexec-drop-probes-77679.png]
+
 ## 9 Saved Splunk Reports
 
 All queries live under [`spl-queries/`](spl-queries/) as sanitized, commented `.spl` templates:
@@ -65,6 +73,28 @@ All queries live under [`spl-queries/`](spl-queries/) as sanitized, commented `.
 | 07 | [07_successful_logins.spl](spl-queries/07_successful_logins.spl) | Details authenticated honeypot sessions for post-auth pivoting | High signal; isolates interactive sessions from failed brute force |
 | 08 | [08_hex_dropper_behavior.spl](spl-queries/08_hex_dropper_behavior.spl) | Detects `echo -ne` + hex byte escapes + output redirect behavior | Very high signal; avoids noisy false positives from matching `busybox` alone |
 | 09 | [09_ssh_only_no_telnet_noise.spl](spl-queries/09_ssh_only_no_telnet_noise.spl) | Isolates SSH activity (`dst_port=22`) while excluding Telnet flood noise | High signal; keeps the ~82.4% Telnet noise from masking SSH threats |
+
+---
+
+## Threat-Hunt Card (CS0-004 1.1, 1.3, 1.4, 1.5)
+
+| Field | Value |
+| --- | --- |
+| **Hypothesis** | Attackers write ELF payloads directly via shell hex redirection (`echo -ne`) to evade URL and static hash detections. |
+| **Data Source** | `index=net_syslog sourcetype=cowrie:json` (`<SPLUNK_HOST>`, sanitized lab sensor logs) |
+| **ATT&CK Technique ID** | `T1059` (Execution) / `T1105` (Command and Control) |
+| **Confidence Level** | `High` (hex byte writes with output redirect rarely occur in normal admin traffic) |
+
+```spl
+index=net_syslog sourcetype=cowrie:json eventid="cowrie.command.input"
+| where match(input, "echo\\s+-n?e") AND match(input, "\\\\x[0-9a-fA-F]{2}") AND match(input, ">")
+| stats count AS hits dc(session) AS sessions by src_ip
+| sort -hits
+```
+
+**Ingestion & Rule Validation Notes:**
+- **`props.conf`:** Set `TRUNCATE=65536` on the Cowrie JSON source stanza so long encoded shell payloads parse intact instead of truncating at Splunk's 10,000-byte default.
+- **Wazuh Verification:** Validate parallel Wazuh XML rules offline with `/var/ossec/bin/wazuh-logtest` against sanitized sample events before reloading `<WAZUH_HOST>`.
 
 ---
 
